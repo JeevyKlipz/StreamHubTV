@@ -6,6 +6,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     name: Build Sideloadable StreamHubTV.apk
@@ -40,3 +43,14 @@ jobs:
           name: StreamHubTV-apk
           path: StreamHubTV.apk
           if-no-files-found: error
+
+      - name: Publish direct APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest StreamHubTV.apk --clobber
+            gh release edit latest --title "StreamHub TV (Latest)" --notes "Direct sideloadable Android TV APK built from commit ${GITHUB_SHA::7}."
+          else
+            gh release create latest StreamHubTV.apk --title "StreamHub TV (Latest)" --notes "Direct sideloadable Android TV APK built from commit ${GITHUB_SHA::7}."
+          fi
