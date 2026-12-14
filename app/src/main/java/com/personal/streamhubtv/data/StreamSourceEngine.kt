@@ -1,5 +1,6 @@
 package com.personal.streamhubtv.data
 
+import com.personal.streamhubtv.web.TlsHttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -9,7 +10,6 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
 
 class StreamSourceEngine {
     companion object {
@@ -24,12 +24,7 @@ class StreamSourceEngine {
     var lastError: String? = null
         private set
 
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .build()
+    private val client: OkHttpClient = TlsHttpClient.client
 
     suspend fun fetchTrendingMovies(cinejoyBaseUrl: String): List<MediaItem> =
         withContext(Dispatchers.IO) {

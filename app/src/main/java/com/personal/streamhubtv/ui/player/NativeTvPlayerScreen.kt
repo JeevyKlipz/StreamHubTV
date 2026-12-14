@@ -63,8 +63,8 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.personal.streamhubtv.data.ExtractedStream
 import com.personal.streamhubtv.ui.theme.NetflixPalette
+import com.personal.streamhubtv.web.TlsHttpClient
 import kotlinx.coroutines.delay
-import okhttp3.OkHttpClient
 
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalTvMaterial3Api::class)
@@ -88,8 +88,7 @@ fun NativeTvPlayerScreen(
     var hudTrigger by remember { mutableLongStateOf(0L) }
 
     val exoPlayer = remember(stream.streamUrl) {
-        val okHttp = OkHttpClient.Builder().build()
-        val dataSourceFactory = OkHttpDataSource.Factory(okHttp)
+        val dataSourceFactory = OkHttpDataSource.Factory(TlsHttpClient.client)
             .setUserAgent(stream.userAgent)
             .setDefaultRequestProperties(
                 mapOf(
