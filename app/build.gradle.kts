@@ -10,10 +10,17 @@ android {
 
     defaultConfig {
         applicationId = "com.personal.streamhubtv"
-        minSdk = 24
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        minSdk = 21
+        targetSdk = 34
+        versionCode = 2
+        versionName = "1.0.1"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
     }
 
     buildTypes {
