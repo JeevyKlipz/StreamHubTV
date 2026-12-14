@@ -304,7 +304,7 @@ private fun PortalTile(
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), RoundedCornerShape(10.dp))
+            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(10.dp))
         ),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = NetflixPalette.Surface,
@@ -621,7 +621,7 @@ fun DetailsScreen(
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
                                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.07f),
                                 border = ClickableSurfaceDefaults.border(
-                                    focusedBorder = Border(BorderStroke(2.dp, Color.White), RoundedCornerShape(8.dp))
+                                    focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(8.dp))
                                 ),
                                 colors = ClickableSurfaceDefaults.colors(
                                     containerColor = NetflixPalette.SurfaceElevated,
