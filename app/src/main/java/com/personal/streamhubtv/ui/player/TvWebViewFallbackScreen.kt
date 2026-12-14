@@ -1,21 +1,30 @@
 package com.personal.streamhubtv.ui.player
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.net.http.SslError
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,7 +36,9 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,7 +58,6 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.personal.streamhubtv.data.StreamSource
-import com.personal.streamhubtv.data.StreamSourceEngine
 import com.personal.streamhubtv.ui.theme.NetflixPalette
 import com.personal.streamhubtv.web.AdBlocker
 
@@ -63,6 +73,11 @@ fun TvWebViewFallbackScreen(
 ) {
     val context = LocalContext.current
     var showToolbar by remember { mutableStateOf(true) }
+    var loadProgress by remember { mutableIntStateOf(0) }
+    var currentUrl by remember { mutableStateOf(initialUrl) }
+    var pageError by remember { mutableStateOf<String?>(null) }
+    var pendingSslHandler by remember { mutableStateOf<SslErrorHandler?>(null) }
+    var pendingSslHost by remember { mutableStateOf<String?>(null) }
     var customFullscreenView by remember { mutableStateOf<View?>(null) }
     var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
@@ -77,18 +92,28 @@ fun TvWebViewFallbackScreen(
             isFocusable = true
             isFocusableInTouchMode = true
 
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
+                databaseEnabled = true
+                allowContentAccess = true
                 mediaPlaybackRequiresUserGesture = false
                 javaScriptCanOpenWindowsAutomatically = false
                 setSupportMultipleWindows(false)
                 useWideViewPort = true
                 loadWithOverviewMode = true
-                userAgentString = StreamSourceEngine.DESKTOP_USER_AGENT
+                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                cacheMode = WebSettings.LOAD_DEFAULT
             }
 
             webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    loadProgress = newProgress
+                }
+
                 override fun onCreateWindow(
                     view: WebView?,
                     isDialog: Boolean,
@@ -109,6 +134,18 @@ fun TvWebViewFallbackScreen(
             }
 
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    if (url != null) currentUrl = url
+                    pageError = null
+                    pendingSslHandler = null
+                    pendingSslHost = null
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    if (url != null) currentUrl = url
+                    loadProgress = 100
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
                     request: WebResourceRequest?
@@ -127,14 +164,56 @@ fun TvWebViewFallbackScreen(
                     }
                     return super.shouldInterceptRequest(view, request)
                 }
-            }
 
-            loadUrl(initialUrl)
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        val desc = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                            "${error?.description} (${error?.errorCode})"
+                        } else {
+                            "Unable to load page"
+                        }
+                        pageError = "Load error: $desc"
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    errorResponse: WebResourceResponse?
+                ) {
+                    if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 200) >= 400) {
+                        pageError = "HTTP ${errorResponse?.statusCode} from ${request.url?.host ?: "site"}"
+                    }
+                }
+
+                override fun onReceivedSslError(
+                    view: WebView?,
+                    handler: SslErrorHandler?,
+                    error: SslError?
+                ) {
+                    pendingSslHandler = handler
+                    pendingSslHost = error?.url ?: currentUrl
+                    pageError = "SSL certificate rejected by TV (${error?.primaryError ?: "cert error"}). Older TVs often need 'Continue Anyway'."
+                }
+            }
         }
+    }
+
+    // Load after composition attaches the WebView to the window.
+    LaunchedEffect(webView, initialUrl) {
+        pageError = null
+        loadProgress = 10
+        webView.loadUrl(initialUrl)
     }
 
     DisposableEffect(webView) {
         onDispose {
+            pendingSslHandler?.cancel()
+            pendingSslHandler = null
             webView.evaluateJavascript("document.querySelectorAll('video, audio').forEach(el => el.pause());", null)
             webView.stopLoading()
             webView.destroy()
@@ -172,6 +251,96 @@ fun TvWebViewFallbackScreen(
             )
         }
 
+        // Top loading progress bar
+        if (loadProgress in 1..99 && fsView == null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(Color.White.copy(alpha = 0.15f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(loadProgress / 100f)
+                        .background(NetflixPalette.Crimson)
+                )
+            }
+        }
+
+        // Visible error / SSL diagnostic overlay so it never stays silently blank
+        if (pageError != null && fsView == null) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(32.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(NetflixPalette.Surface.copy(alpha = 0.96f))
+                    .padding(24.dp)
+            ) {
+                Text(
+                    text = "Page Failed to Load",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = pageError!!,
+                    color = NetflixPalette.TextSecondary,
+                    fontSize = 14.sp
+                )
+                Text(
+                    text = currentUrl,
+                    color = NetflixPalette.TextMuted,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val sslHandler = pendingSslHandler
+                    if (sslHandler != null) {
+                        Button(
+                            onClick = {
+                                pageError = null
+                                pendingSslHandler = null
+                                sslHandler.proceed()
+                            },
+                            colors = ButtonDefaults.colors(
+                                containerColor = NetflixPalette.Crimson,
+                                contentColor = Color.White,
+                                focusedContainerColor = Color.White,
+                                focusedContentColor = Color.Black
+                            )
+                        ) {
+                            Text("Continue Anyway", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            pageError = null
+                            pendingSslHandler?.cancel()
+                            pendingSslHandler = null
+                            webView.reload()
+                        },
+                        colors = ButtonDefaults.colors(
+                            containerColor = Color.White.copy(alpha = 0.16f),
+                            contentColor = Color.White,
+                            focusedContainerColor = Color.White,
+                            focusedContentColor = Color.Black
+                        )
+                    ) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Retry")
+                    }
+                }
+            }
+        }
+
         if (showToolbar && fsView == null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -198,18 +367,29 @@ fun TvWebViewFallbackScreen(
                     Text("Hub")
                 }
 
-                Text(
-                    text = title,
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (loadProgress in 1..99) "Loading $loadProgress% — $currentUrl" else currentUrl,
+                        color = NetflixPalette.TextMuted,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 Button(
-                    onClick = { webView.loadUrl(cinejoyUrl) },
+                    onClick = {
+                        pageError = null
+                        webView.loadUrl(cinejoyUrl)
+                    },
                     colors = ButtonDefaults.colors(
                         containerColor = Color.White.copy(alpha = 0.12f),
                         contentColor = Color.White,
@@ -221,7 +401,10 @@ fun TvWebViewFallbackScreen(
                 }
 
                 Button(
-                    onClick = { webView.loadUrl(anikotoUrl) },
+                    onClick = {
+                        pageError = null
+                        webView.loadUrl(anikotoUrl)
+                    },
                     colors = ButtonDefaults.colors(
                         containerColor = Color.White.copy(alpha = 0.12f),
                         contentColor = Color.White,
@@ -233,7 +416,10 @@ fun TvWebViewFallbackScreen(
                 }
 
                 Button(
-                    onClick = { webView.reload() },
+                    onClick = {
+                        pageError = null
+                        webView.reload()
+                    },
                     colors = ButtonDefaults.colors(
                         containerColor = Color.White.copy(alpha = 0.12f),
                         contentColor = Color.White,
