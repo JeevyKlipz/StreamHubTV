@@ -33,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,11 +67,13 @@ import com.personal.streamhubtv.ui.StreamHubUiState
 import com.personal.streamhubtv.ui.components.HeroBillboard
 import com.personal.streamhubtv.ui.components.PosterCarouselRow
 import com.personal.streamhubtv.ui.theme.NetflixPalette
+import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun HomeBrowseScreen(
     state: StreamHubUiState,
+    featuredHeroFlow: StateFlow<MediaItem?>,
     onFocusItem: (MediaItem) -> Unit,
     onOpenDetails: (MediaItem) -> Unit,
     onPlayItem: (MediaItem) -> Unit,
@@ -80,39 +83,26 @@ fun HomeBrowseScreen(
     val showMovies = state.selectedNav == NavDestination.HOME || state.selectedNav == NavDestination.MOVIES
     val showAnime = state.selectedNav == NavDestination.HOME || state.selectedNav == NavDestination.ANIME
 
-    val heroItem = when (state.selectedNav) {
-        NavDestination.MOVIES -> state.featuredHero?.takeIf { it.source == StreamSource.MOVIES }
-            ?: state.moviesCatalog.firstOrNull()
-        NavDestination.ANIME -> state.featuredHero?.takeIf { it.source == StreamSource.ANIME }
-            ?: state.animeCatalog.firstOrNull()
-        else -> state.featuredHero ?: state.moviesCatalog.firstOrNull() ?: state.animeCatalog.firstOrNull()
-    }
-
     LazyColumn(
         contentPadding = PaddingValues(start = 24.dp, end = 32.dp, top = 20.dp, bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        if (heroItem != null) {
-            item(key = "hero") {
-                HeroBillboard(
-                    item = heroItem,
-                    onPlay = onPlayItem,
-                    onDetails = onOpenDetails,
-                    onOpenWeb = { onOpenWeb(it.title, it.detailUrl, it.source) }
-                )
-            }
-        } else {
-            item(key = "quick_launch_hero") {
-                QuickLaunchBanner(
-                    cinejoyUrl = state.cinejoyUrl,
-                    anikotoUrl = state.anikotoUrl,
-                    isLoading = state.isLoadingCatalog,
-                    statusBanner = state.statusBanner,
-                    onOpenWeb = onOpenWeb,
-                    onRefresh = onRefresh
-                )
-            }
+        item(key = "hero") {
+            IsolatedHeroSection(
+                selectedNav = state.selectedNav,
+                featuredHeroFlow = featuredHeroFlow,
+                fallbackMoviesHero = state.moviesCatalog.firstOrNull(),
+                fallbackAnimeHero = state.animeCatalog.firstOrNull(),
+                cinejoyUrl = state.cinejoyUrl,
+                anikotoUrl = state.anikotoUrl,
+                isLoadingCatalog = state.isLoadingCatalog,
+                statusBanner = state.statusBanner,
+                onPlayItem = onPlayItem,
+                onOpenDetails = onOpenDetails,
+                onOpenWeb = onOpenWeb,
+                onRefresh = onRefresh
+            )
         }
 
         if (state.selectedNav == NavDestination.HOME && state.continueWatching.isNotEmpty()) {
@@ -156,6 +146,47 @@ fun HomeBrowseScreen(
                 onRefresh = onRefresh
             )
         }
+    }
+}
+
+@Composable
+private fun IsolatedHeroSection(
+    selectedNav: NavDestination,
+    featuredHeroFlow: StateFlow<MediaItem?>,
+    fallbackMoviesHero: MediaItem?,
+    fallbackAnimeHero: MediaItem?,
+    cinejoyUrl: String,
+    anikotoUrl: String,
+    isLoadingCatalog: Boolean,
+    statusBanner: String?,
+    onPlayItem: (MediaItem) -> Unit,
+    onOpenDetails: (MediaItem) -> Unit,
+    onOpenWeb: (String, String, StreamSource) -> Unit,
+    onRefresh: () -> Unit
+) {
+    val focusedHero by featuredHeroFlow.collectAsState()
+    val heroItem = when (selectedNav) {
+        NavDestination.MOVIES -> focusedHero?.takeIf { it.source == StreamSource.MOVIES } ?: fallbackMoviesHero
+        NavDestination.ANIME -> focusedHero?.takeIf { it.source == StreamSource.ANIME } ?: fallbackAnimeHero
+        else -> focusedHero ?: fallbackMoviesHero ?: fallbackAnimeHero
+    }
+
+    if (heroItem != null) {
+        HeroBillboard(
+            item = heroItem,
+            onPlay = onPlayItem,
+            onDetails = onOpenDetails,
+            onOpenWeb = { onOpenWeb(it.title, it.detailUrl, it.source) }
+        )
+    } else {
+        QuickLaunchBanner(
+            cinejoyUrl = cinejoyUrl,
+            anikotoUrl = anikotoUrl,
+            isLoading = isLoadingCatalog,
+            statusBanner = statusBanner,
+            onOpenWeb = onOpenWeb,
+            onRefresh = onRefresh
+        )
     }
 }
 

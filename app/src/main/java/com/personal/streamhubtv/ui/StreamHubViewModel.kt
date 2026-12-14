@@ -11,7 +11,9 @@ import com.personal.streamhubtv.data.StreamSource
 import com.personal.streamhubtv.data.StreamSourceEngine
 import com.personal.streamhubtv.data.WatchProgress
 import com.personal.streamhubtv.web.StreamSniffer
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,7 +55,6 @@ data class StreamHubUiState(
     val moviesCatalog: List<MediaItem> = emptyList(),
     val animeCatalog: List<MediaItem> = emptyList(),
     val continueWatching: List<MediaItem> = emptyList(),
-    val featuredHero: MediaItem? = null,
     val isLoadingCatalog: Boolean = false,
     val searchQuery: String = "",
     val searchResults: List<MediaItem> = emptyList(),
@@ -75,6 +76,11 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
     )
     val uiState: StateFlow<StreamHubUiState> = _uiState.asStateFlow()
 
+    // Isolated from root uiState so moving D-pad focus across posters never recomposes the rail or carousels.
+    private val _featuredHero = MutableStateFlow<MediaItem?>(null)
+    val featuredHero: StateFlow<MediaItem?> = _featuredHero.asStateFlow()
+    private var heroFocusJob: Job? = null
+
     init {
         refreshContinueWatching()
         refreshCatalogs()
@@ -85,7 +91,12 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setFeaturedHero(item: MediaItem) {
-        _uiState.update { it.copy(featuredHero = item) }
+        if (_featuredHero.value?.id == item.id) return
+        heroFocusJob?.cancel()
+        heroFocusJob = viewModelScope.launch {
+            delay(150L)
+            _featuredHero.value = item
+        }
     }
 
     fun refreshCatalogs() {
@@ -101,11 +112,14 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
             val anime = animeDeferred.await()
             val hero = movies.firstOrNull() ?: anime.firstOrNull()
 
+            if (_featuredHero.value == null && hero != null) {
+                _featuredHero.value = hero
+            }
+
             _uiState.update {
                 it.copy(
                     moviesCatalog = movies,
                     animeCatalog = anime,
-                    featuredHero = it.featuredHero ?: hero,
                     isLoadingCatalog = false,
                     statusBanner = if (movies.isEmpty() && anime.isEmpty()) {
                         "Mirror sites returned no catalog cards (Cloudflare or mirror change). Use Live Web or update URLs in Settings."
@@ -249,11 +263,11 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
         val okAnime = settingsStore.setMirrorUrl(StreamSource.ANIME, animeUrl)
         if (!okMovies || !okAnime) return false
 
+        _featuredHero.value = null
         _uiState.update {
             it.copy(
                 cinejoyUrl = settingsStore.getMirrorUrl(StreamSource.MOVIES),
-                anikotoUrl = settingsStore.getMirrorUrl(StreamSource.ANIME),
-                featuredHero = null
+                anikotoUrl = settingsStore.getMirrorUrl(StreamSource.ANIME)
             )
         }
         refreshCatalogs()
@@ -262,11 +276,11 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun resetMirrors() {
         settingsStore.resetMirrorsToDefaults()
+        _featuredHero.value = null
         _uiState.update {
             it.copy(
                 cinejoyUrl = StreamSource.MOVIES.defaultUrl,
-                anikotoUrl = StreamSource.ANIME.defaultUrl,
-                featuredHero = null
+                anikotoUrl = StreamSource.ANIME.defaultUrl
             )
         }
         refreshCatalogs()

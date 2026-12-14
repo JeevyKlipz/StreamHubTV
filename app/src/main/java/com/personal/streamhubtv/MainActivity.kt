@@ -89,6 +89,7 @@ private fun StreamHubTvRoot(viewModel: StreamHubViewModel = viewModel()) {
                             NavDestination.ANIME -> {
                                 HomeBrowseScreen(
                                     state = state,
+                                    featuredHeroFlow = viewModel.featuredHero,
                                     onFocusItem = viewModel::setFeaturedHero,
                                     onOpenDetails = viewModel::openDetails,
                                     onPlayItem = { viewModel.playMedia(it) },
@@ -116,6 +117,7 @@ private fun StreamHubTvRoot(viewModel: StreamHubViewModel = viewModel()) {
                             NavDestination.LIVE_WEB -> {
                                 HomeBrowseScreen(
                                     state = state,
+                                    featuredHeroFlow = viewModel.featuredHero,
                                     onFocusItem = viewModel::setFeaturedHero,
                                     onOpenDetails = viewModel::openDetails,
                                     onPlayItem = { viewModel.playMedia(it) },

@@ -1,6 +1,5 @@
 package com.personal.streamhubtv.ui.components
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,10 +28,7 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +37,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +51,9 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
+import coil.size.Size
 import com.personal.streamhubtv.data.MediaItem
 import com.personal.streamhubtv.ui.NavDestination
 import com.personal.streamhubtv.ui.theme.NetflixPalette
@@ -65,15 +65,12 @@ fun TvNavigationRail(
     onSelect: (NavDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var railHasFocus by remember { mutableStateOf(false) }
-
+    // Fixed width prevents layout churn and horizontal row shifts when crossing focus between rail and posters.
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .width(if (railHasFocus) 212.dp else 74.dp)
+            .width(196.dp)
             .background(NetflixPalette.RailBackground)
-            .onFocusChanged { railHasFocus = it.hasFocus }
-            .animateContentSize()
             .padding(vertical = 24.dp, horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -96,17 +93,15 @@ fun TvNavigationRail(
                     fontSize = 18.sp
                 )
             }
-            if (railHasFocus) {
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = "STREAMHUB",
-                    color = NetflixPalette.Crimson,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 17.sp,
-                    letterSpacing = 1.5.sp,
-                    maxLines = 1
-                )
-            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = "STREAMHUB",
+                color = NetflixPalette.Crimson,
+                fontWeight = FontWeight.Black,
+                fontSize = 16.sp,
+                letterSpacing = 1.4.sp,
+                maxLines = 1
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -116,12 +111,18 @@ fun TvNavigationRail(
             Surface(
                 onClick = { onSelect(dest) },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
+                border = ClickableSurfaceDefaults.border(
+                    focusedBorder = Border(
+                        border = BorderStroke(2.dp, NetflixPalette.FocusBorder),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                ),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent,
-                    focusedContainerColor = Color.White,
+                    containerColor = if (isSelected) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+                    focusedContainerColor = NetflixPalette.Crimson,
                     contentColor = if (isSelected) Color.White else NetflixPalette.TextSecondary,
-                    focusedContentColor = Color.Black
+                    focusedContentColor = Color.White
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -138,15 +139,13 @@ fun TvNavigationRail(
                         contentDescription = dest.label,
                         modifier = Modifier.size(22.dp)
                     )
-                    if (railHasFocus) {
-                        Spacer(Modifier.width(14.dp))
-                        Text(
-                            text = dest.label,
-                            fontSize = 15.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1
-                        )
-                    }
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        text = dest.label,
+                        fontSize = 15.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
+                    )
                 }
             }
         }
@@ -171,6 +170,17 @@ fun HeroBillboard(
     onOpenWeb: (MediaItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val backdropUrl = item.backdropUrl.ifBlank { item.posterUrl }
+    val heroRequest = remember(backdropUrl) {
+        ImageRequest.Builder(context)
+            .data(backdropUrl)
+            .size(Size(1280, 720))
+            .precision(Precision.INEXACT)
+            .crossfade(false)
+            .build()
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -179,7 +189,7 @@ fun HeroBillboard(
             .background(NetflixPalette.Surface)
     ) {
         AsyncImage(
-            model = item.backdropUrl.ifBlank { item.posterUrl },
+            model = heroRequest,
             contentDescription = item.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -368,10 +378,20 @@ fun PosterCard(
     onFocused: () -> Unit,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val posterRequest = remember(item.posterUrl) {
+        ImageRequest.Builder(context)
+            .data(item.posterUrl)
+            .size(Size(300, 440))
+            .precision(Precision.INEXACT)
+            .crossfade(false)
+            .build()
+    }
+
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         border = ClickableSurfaceDefaults.border(
             focusedBorder = Border(
                 border = BorderStroke(2.5.dp, NetflixPalette.FocusBorder),
@@ -389,7 +409,7 @@ fun PosterCard(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             AsyncImage(
-                model = item.posterUrl,
+                model = posterRequest,
                 contentDescription = item.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
