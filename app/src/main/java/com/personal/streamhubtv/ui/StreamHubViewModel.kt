@@ -122,7 +122,8 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
                     animeCatalog = anime,
                     isLoadingCatalog = false,
                     statusBanner = if (movies.isEmpty() && anime.isEmpty()) {
-                        "Mirror sites returned no catalog cards (Cloudflare or mirror change). Use Live Web or update URLs in Settings."
+                        val detail = engine.lastError?.let { " ($it)" }.orEmpty()
+                        "Catalog could not load$detail. Try Live Web or update mirrors in Settings."
                     } else null
                 )
             }

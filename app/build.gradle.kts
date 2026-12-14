@@ -12,8 +12,8 @@ android {
         applicationId = "com.personal.streamhubtv"
         minSdk = 21
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
     }
 
     signingConfigs {
@@ -79,7 +79,8 @@ dependencies {
     implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.media3:media3-datasource-okhttp:$media3Version")
 
-    // Networking, HTML Parsing & Async Image Loading
+    // Networking, Modern TLS 1.3 (Conscrypt for older Android TVs), HTML Parsing & Async Image Loading
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.18.1")
     implementation("io.coil-kt:coil-compose:2.7.0")

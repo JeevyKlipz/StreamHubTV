@@ -16,6 +16,10 @@ class StreamSourceEngine {
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
 
+    @Volatile
+    var lastError: String? = null
+        private set
+
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
@@ -97,7 +101,7 @@ class StreamSourceEngine {
     }
 
     private fun fetchHtml(url: String): String? {
-        return runCatching {
+        return try {
             val request = Request.Builder()
                 .url(url)
                 .header("User-Agent", DESKTOP_USER_AGENT)
@@ -105,10 +109,16 @@ class StreamSourceEngine {
                 .header("Accept-Language", "en-US,en;q=0.9")
                 .build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
+                if (!response.isSuccessful) {
+                    lastError = "HTTP ${response.code} from ${request.url.host}"
+                    return null
+                }
                 response.body?.string()
             }
-        }.getOrNull()
+        } catch (e: Exception) {
+            lastError = "${e.javaClass.simpleName}: ${e.localizedMessage ?: "network error"}"
+            null
+        }
     }
 
     private fun parseMediaCards(doc: Document, source: StreamSource, baseUrl: String): List<MediaItem> {
