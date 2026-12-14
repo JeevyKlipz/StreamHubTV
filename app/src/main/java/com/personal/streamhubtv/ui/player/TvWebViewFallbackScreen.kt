@@ -58,8 +58,13 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.personal.streamhubtv.data.StreamSource
+import com.personal.streamhubtv.data.StreamSourceEngine
 import com.personal.streamhubtv.ui.theme.NetflixPalette
 import com.personal.streamhubtv.web.AdBlocker
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.ByteArrayInputStream
+import java.util.concurrent.TimeUnit
 
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -80,6 +85,16 @@ fun TvWebViewFallbackScreen(
     var pendingSslHost by remember { mutableStateOf<String?>(null) }
     var customFullscreenView by remember { mutableStateOf<View?>(null) }
     var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+
+    // Conscrypt TLS 1.3 OkHttp client bypasses older Android TV WebView SSL/TLS handshake failures (ERR_SSL_PROTOCOL_ERROR).
+    val tlsBridgeClient = remember {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
 
     val webView = remember(context) {
         WebView(context).apply {
@@ -158,9 +173,17 @@ fun TvWebViewFallbackScreen(
                     view: WebView?,
                     request: WebResourceRequest?
                 ): WebResourceResponse? {
-                    val url = request?.url?.toString()
+                    val url = request?.url?.toString() ?: return null
                     if (AdBlocker.isBlocked(url)) {
                         return AdBlocker.emptyResponse()
+                    }
+                    if (!AdBlocker.isAllowedNavigationScheme(url)) {
+                        return AdBlocker.emptyResponse()
+                    }
+
+                    // Bridge GET requests through Conscrypt TLS 1.3 OkHttp so older TVs never hit ERR_SSL_PROTOCOL_ERROR.
+                    if (request.method.equals("GET", ignoreCase = true)) {
+                        return fetchViaTlsBridge(tlsBridgeClient, url, request.requestHeaders)
                     }
                     return super.shouldInterceptRequest(view, request)
                 }
@@ -269,8 +292,13 @@ fun TvWebViewFallbackScreen(
             }
         }
 
-        // Visible error / SSL diagnostic overlay so it never stays silently blank
+        // Visible error / SSL diagnostic overlay (opaque background hides Chromium's chrome-error icon)
         if (pageError != null && fsView == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(NetflixPalette.Background)
+            ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -338,6 +366,7 @@ fun TvWebViewFallbackScreen(
                         Text("Retry")
                     }
                 }
+            }
             }
         }
 
@@ -453,7 +482,7 @@ fun TvWebViewFallbackScreen(
                 ),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(14.dp)
+                    .padding(28.dp)
             ) {
                 Icon(Icons.Rounded.Public, contentDescription = "Show toolbar", modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -461,4 +490,58 @@ fun TvWebViewFallbackScreen(
             }
         }
     }
+}
+
+private fun fetchViaTlsBridge(
+    client: OkHttpClient,
+    url: String,
+    requestHeaders: Map<String, String>?
+): WebResourceResponse? {
+    return runCatching {
+        val builder = Request.Builder().url(url)
+        val cookieManager = CookieManager.getInstance()
+        val cookie = cookieManager.getCookie(url)
+        if (!cookie.isNullOrBlank()) {
+            builder.header("Cookie", cookie)
+        }
+        builder.header("User-Agent", StreamSourceEngine.DESKTOP_USER_AGENT)
+        requestHeaders?.forEach { (key, value) ->
+            if (!key.equals("User-Agent", ignoreCase = true) && !key.equals("Cookie", ignoreCase = true)) {
+                builder.header(key, value)
+            }
+        }
+
+        val response = client.newCall(builder.build()).execute()
+        response.headers("Set-Cookie").forEach { setCookie ->
+            cookieManager.setCookie(url, setCookie)
+        }
+
+        val contentType = response.header("Content-Type") ?: "text/html; charset=utf-8"
+        val mimeType = contentType.substringBefore(';').trim().ifBlank { "text/html" }
+        val charset = contentType.substringAfter("charset=", "")
+            .substringBefore(';')
+            .trim()
+            .ifBlank { "utf-8" }
+
+        val headersMap = linkedMapOf<String, String>()
+        for (i in 0 until response.headers.size) {
+            val name = response.headers.name(i)
+            // Avoid duplicate/conflicting encoding headers since OkHttp auto-decompresses gzip bodies.
+            if (!name.equals("Content-Encoding", ignoreCase = true) &&
+                !name.equals("Content-Length", ignoreCase = true)
+            ) {
+                headersMap[name] = response.headers.value(i)
+            }
+        }
+
+        val status = response.code
+        if (status !in 100..299 && status !in 400..599) {
+            response.close()
+            return null
+        }
+        val reason = response.message.filter { it.code in 32..126 }.ifBlank { "OK" }
+        val stream = response.body?.byteStream() ?: ByteArrayInputStream(ByteArray(0))
+
+        WebResourceResponse(mimeType, charset, status, reason, headersMap, stream)
+    }.getOrNull()
 }
