@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 enum class NavDestination(val label: String) {
     HOME("Home"),
     MOVIES("Movies"),
+    SERIES("TV Shows"),
     ANIME("Anime"),
     SEARCH("Search"),
     LIVE_WEB("Live Web"),
@@ -53,9 +54,10 @@ data class StreamHubUiState(
     val cinejoyUrl: String = StreamSource.MOVIES.defaultUrl,
     val anikotoUrl: String = StreamSource.ANIME.defaultUrl,
     val moviesCatalog: List<MediaItem> = emptyList(),
+    val seriesCatalog: List<MediaItem> = emptyList(),
     val animeCatalog: List<MediaItem> = emptyList(),
     val continueWatching: List<MediaItem> = emptyList(),
-    val isLoadingCatalog: Boolean = false,
+    val isLoadingCatalog: Boolean = true,
     val searchQuery: String = "",
     val searchResults: List<MediaItem> = emptyList(),
     val isSearching: Boolean = false,
@@ -94,7 +96,7 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
         if (_featuredHero.value?.id == item.id) return
         heroFocusJob?.cancel()
         heroFocusJob = viewModelScope.launch {
-            delay(150L)
+            delay(140L)
             _featuredHero.value = item
         }
     }
@@ -105,12 +107,14 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
             val moviesUrl = settingsStore.getMirrorUrl(StreamSource.MOVIES)
             val animeUrl = settingsStore.getMirrorUrl(StreamSource.ANIME)
 
-            val moviesDeferred = async { engine.fetchCatalog(StreamSource.MOVIES, moviesUrl) }
-            val animeDeferred = async { engine.fetchCatalog(StreamSource.ANIME, animeUrl) }
+            val moviesDeferred = async { engine.fetchTrendingMovies(moviesUrl) }
+            val seriesDeferred = async { engine.fetchTrendingSeries(moviesUrl) }
+            val animeDeferred = async { engine.fetchAnimeCatalog(animeUrl) }
 
             val movies = moviesDeferred.await()
+            val series = seriesDeferred.await()
             val anime = animeDeferred.await()
-            val hero = movies.firstOrNull() ?: anime.firstOrNull()
+            val hero = movies.firstOrNull() ?: series.firstOrNull() ?: anime.firstOrNull()
 
             if (_featuredHero.value == null && hero != null) {
                 _featuredHero.value = hero
@@ -119,11 +123,12 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update {
                 it.copy(
                     moviesCatalog = movies,
+                    seriesCatalog = series,
                     animeCatalog = anime,
                     isLoadingCatalog = false,
-                    statusBanner = if (movies.isEmpty() && anime.isEmpty()) {
+                    statusBanner = if (movies.isEmpty() && series.isEmpty() && anime.isEmpty()) {
                         val detail = engine.lastError?.let { " ($it)" }.orEmpty()
-                        "Catalog could not load$detail. Try Live Web or update mirrors in Settings."
+                        "Network unavailable$detail. Check your TV's Wi-Fi or open Live Web."
                     } else null
                 )
             }
@@ -141,9 +146,7 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update { it.copy(isSearching = true) }
             val moviesUrl = settingsStore.getMirrorUrl(StreamSource.MOVIES)
             val animeUrl = settingsStore.getMirrorUrl(StreamSource.ANIME)
-            val m = async { engine.search(trimmed, StreamSource.MOVIES, moviesUrl) }
-            val a = async { engine.search(trimmed, StreamSource.ANIME, animeUrl) }
-            val combined = m.await() + a.await()
+            val combined = engine.searchAll(trimmed, moviesUrl, animeUrl)
             _uiState.update { it.copy(searchResults = combined, isSearching = false) }
         }
     }
@@ -183,7 +186,7 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
                     userAgent = StreamSourceEngine.DESKTOP_USER_AGENT
                 )
             } else {
-                StreamSniffer.extractStream(getApplication(), watchUrl, timeoutMs = 9_500L)
+                StreamSniffer.extractStream(getApplication(), watchUrl, timeoutMs = 9_000L)
             }
 
             if (extracted != null) {
@@ -200,7 +203,6 @@ class StreamHubViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
             } else {
-                // Automatic fallback to ad-blocked TV WebView if stream is obfuscated/protected
                 _uiState.update {
                     it.copy(
                         route = TvRoute.WebFallback(

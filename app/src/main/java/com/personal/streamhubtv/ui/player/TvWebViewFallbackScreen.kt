@@ -378,8 +378,8 @@ fun TvWebViewFallbackScreen(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .padding(horizontal = 32.dp, vertical = 18.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xE6121218))
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xE6060609))
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Button(

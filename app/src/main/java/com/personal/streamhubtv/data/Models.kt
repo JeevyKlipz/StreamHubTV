@@ -26,9 +26,13 @@ data class MediaItem(
     val detailUrl: String,
     val posterUrl: String,
     val backdropUrl: String = posterUrl,
+    val logoUrl: String = "",
     val source: StreamSource,
+    val mediaType: String = "movie", // "movie", "series", "anime"
     val qualityBadge: String = "",
+    val rating: String = "",
     val year: String = "",
+    val genres: List<String> = emptyList(),
     val synopsis: String = "",
     val progressFraction: Float = 0f
 )

@@ -1,7 +1,10 @@
 package com.personal.streamhubtv.ui.components
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LiveTv
@@ -43,8 +48,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -65,23 +68,29 @@ fun TvNavigationRail(
     onSelect: (NavDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Fixed width prevents layout churn and horizontal row shifts when crossing focus between rail and posters.
+    // Fixed width prevents layout churn & horizontal row shifts when crossing focus between rail and posters.
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .width(196.dp)
-            .background(NetflixPalette.RailBackground)
-            .padding(vertical = 24.dp, horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .width(184.dp)
+            .background(
+                Brush.horizontalGradient(
+                    0.0f to Color(0xF2050508),
+                    0.85f to Color(0xCC060609),
+                    1.0f to Color.Transparent
+                )
+            )
+            .padding(top = 28.dp, bottom = 24.dp, start = 14.dp, end = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Brand wordmark
+        // Minimalist Cinema Wordmark
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(26.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(NetflixPalette.Crimson),
                 contentAlignment = Alignment.Center
@@ -90,21 +99,21 @@ fun TvNavigationRail(
                     text = "S",
                     color = Color.White,
                     fontWeight = FontWeight.Black,
-                    fontSize = 18.sp
+                    fontSize = 16.sp
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = "STREAMHUB",
-                color = NetflixPalette.Crimson,
+                color = Color.White,
                 fontWeight = FontWeight.Black,
-                fontSize = 16.sp,
-                letterSpacing = 1.4.sp,
+                fontSize = 14.sp,
+                letterSpacing = 2.sp,
                 maxLines = 1
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
 
         NavDestination.entries.forEach { dest ->
             val isSelected = dest == selected
@@ -114,35 +123,47 @@ fun TvNavigationRail(
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.0f),
                 border = ClickableSurfaceDefaults.border(
                     focusedBorder = Border(
-                        border = BorderStroke(2.dp, NetflixPalette.FocusBorder),
+                        border = BorderStroke(1.5.dp, Color.White),
                         shape = RoundedCornerShape(10.dp)
                     )
                 ),
                 colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (isSelected) Color.White.copy(alpha = 0.14f) else Color.Transparent,
-                    focusedContainerColor = NetflixPalette.Crimson,
+                    containerColor = if (isSelected) Color.White.copy(alpha = 0.09f) else Color.Transparent,
+                    focusedContainerColor = Color.White,
                     contentColor = if (isSelected) Color.White else NetflixPalette.TextSecondary,
-                    focusedContentColor = Color.White
+                    focusedContentColor = Color.Black
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp)
+                    .height(42.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp)
+                        .padding(horizontal = 10.dp)
                 ) {
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(18.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(NetflixPalette.Crimson)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    } else {
+                        Spacer(Modifier.width(11.dp))
+                    }
                     Icon(
                         imageVector = iconFor(dest),
                         contentDescription = dest.label,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(19.dp)
                     )
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         text = dest.label,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1
                     )
@@ -155,15 +176,86 @@ fun TvNavigationRail(
 private fun iconFor(dest: NavDestination): ImageVector = when (dest) {
     NavDestination.HOME -> Icons.Rounded.Home
     NavDestination.MOVIES -> Icons.Rounded.Movie
-    NavDestination.ANIME -> Icons.Rounded.LiveTv
+    NavDestination.SERIES -> Icons.Rounded.LiveTv
+    NavDestination.ANIME -> Icons.Rounded.AutoAwesome
     NavDestination.SEARCH -> Icons.Rounded.Search
     NavDestination.LIVE_WEB -> Icons.Rounded.Public
     NavDestination.SETTINGS -> Icons.Rounded.Settings
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+/**
+ * Full-bleed edge-to-edge ambient cinema backdrop pinned behind the Home screen,
+ * smoothly crossfading as the user settles on different posters.
+ */
 @Composable
-fun HeroBillboard(
+fun AmbientHeroBackdrop(
+    item: MediaItem?,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Crossfade(
+            targetState = item?.backdropUrl?.ifBlank { item.posterUrl }.orEmpty(),
+            animationSpec = tween(durationMillis = 360),
+            label = "ambient_backdrop"
+        ) { url ->
+            if (url.isNotBlank()) {
+                val request = remember(url) {
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .size(Size(1280, 720))
+                        .precision(Precision.INEXACT)
+                        .crossfade(false)
+                        .build()
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.76f)
+                        .align(Alignment.TopEnd)
+                )
+            }
+        }
+
+        // Left-to-right cinematic shadow vignette
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0.0f to NetflixPalette.Background,
+                        0.28f to NetflixPalette.Background.copy(alpha = 0.88f),
+                        0.58f to NetflixPalette.Background.copy(alpha = 0.38f),
+                        1.0f to Color.Transparent
+                    )
+                )
+        )
+
+        // Bottom-to-top cinema fade into pure OLED black
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.45f to NetflixPalette.Background.copy(alpha = 0.42f),
+                        0.72f to NetflixPalette.Background.copy(alpha = 0.94f),
+                        1.0f to NetflixPalette.Background
+                    )
+                )
+        )
+    }
+}
+
+/**
+ * Studio-grade Hero metadata & CTA stage (with transparent title logo when available).
+ */
+@Composable
+fun CinemaHeroStage(
     item: MediaItem,
     onPlay: (MediaItem) -> Unit,
     onDetails: (MediaItem) -> Unit,
@@ -171,178 +263,189 @@ fun HeroBillboard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val backdropUrl = item.backdropUrl.ifBlank { item.posterUrl }
-    val heroRequest = remember(backdropUrl) {
-        ImageRequest.Builder(context)
-            .data(backdropUrl)
-            .size(Size(1280, 720))
-            .precision(Precision.INEXACT)
-            .crossfade(false)
-            .build()
-    }
 
-    Box(
+    Column(
         modifier = modifier
-            .fillMaxWidth()
-            .height(370.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(NetflixPalette.Surface)
+            .fillMaxWidth(0.62f)
+            .padding(top = 26.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        AsyncImage(
-            model = heroRequest,
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // Netflix-style horizontal + vertical cinematic vignette scrim
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0.0f to NetflixPalette.Background.copy(alpha = 0.96f),
-                        0.50f to NetflixPalette.Background.copy(alpha = 0.68f),
-                        1.0f to Color.Transparent
-                    )
-                )
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.60f to NetflixPalette.Background.copy(alpha = 0.35f),
-                        1.0f to NetflixPalette.Background
-                    )
-                )
-        )
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth(0.62f)
-                .padding(start = 32.dp, bottom = 28.dp, end = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        // Metadata eyebrow pill row
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = item.source.badge,
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.4.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(NetflixPalette.Crimson)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-                if (item.qualityBadge.isNotBlank()) {
-                    Text(
-                        text = item.qualityBadge,
-                        color = NetflixPalette.TextPrimary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.White.copy(alpha = 0.16f))
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
-                }
-                if (item.year.isNotBlank()) {
-                    Text(
-                        text = item.year,
-                        color = NetflixPalette.TextSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
             Text(
-                text = item.title,
+                text = when (item.mediaType) {
+                    "series" -> "SERIES"
+                    "anime" -> "ANIME"
+                    else -> "FILM"
+                },
                 color = Color.White,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.ExtraBold,
-                lineHeight = 38.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 2.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(NetflixPalette.Crimson)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
             )
 
-            if (item.synopsis.isNotBlank()) {
+            if (item.rating.isNotBlank()) {
                 Text(
-                    text = item.synopsis,
+                    text = "★ ${item.rating}",
+                    color = NetflixPalette.Gold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            if (item.year.isNotBlank()) {
+                Text(
+                    text = item.year,
+                    color = NetflixPalette.TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            if (item.genres.isNotEmpty()) {
+                Text(
+                    text = item.genres.joinToString("  •  "),
                     color = NetflixPalette.TextSecondary,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    maxLines = 2,
+                    fontSize = 13.sp,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
+        }
 
-            Spacer(Modifier.height(4.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = { onPlay(item) },
-                    colors = ButtonDefaults.colors(
-                        containerColor = Color.White,
-                        contentColor = Color.Black,
-                        focusedContainerColor = NetflixPalette.Crimson,
-                        focusedContentColor = Color.White
-                    ),
-                    scale = ButtonDefaults.scale(focusedScale = 1.06f)
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Play", fontWeight = FontWeight.Bold)
-                }
-
-                Button(
-                    onClick = { onDetails(item) },
-                    colors = ButtonDefaults.colors(
-                        containerColor = Color.White.copy(alpha = 0.16f),
-                        contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    ),
-                    scale = ButtonDefaults.scale(focusedScale = 1.06f)
-                ) {
-                    Icon(Icons.Rounded.Info, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("More Info", fontWeight = FontWeight.SemiBold)
-                }
-
-                Button(
-                    onClick = { onOpenWeb(item) },
-                    colors = ButtonDefaults.colors(
-                        containerColor = Color.White.copy(alpha = 0.10f),
-                        contentColor = NetflixPalette.TextSecondary,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    ),
-                    scale = ButtonDefaults.scale(focusedScale = 1.06f)
-                ) {
-                    Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("WebView")
-                }
+        // Transparent Studio Logo (Netflix / Apple TV+ signature look) or Bold Display Title
+        if (item.logoUrl.isNotBlank()) {
+            val logoRequest = remember(item.logoUrl) {
+                ImageRequest.Builder(context)
+                    .data(item.logoUrl)
+                    .size(Size(640, 220))
+                    .precision(Precision.INEXACT)
+                    .crossfade(false)
+                    .build()
             }
+            AsyncImage(
+                model = logoRequest,
+                contentDescription = item.title,
+                contentScale = ContentScale.Fit,
+                alignment = Alignment.CenterStart,
+                modifier = Modifier
+                    .height(82.dp)
+                    .fillMaxWidth(0.75f)
+            )
+        } else {
+            Text(
+                text = item.title,
+                color = Color.White,
+                fontSize = 38.sp,
+                fontWeight = FontWeight.Black,
+                lineHeight = 42.sp,
+                letterSpacing = (-0.5).sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (item.synopsis.isNotBlank()) {
+            Text(
+                text = item.synopsis,
+                color = NetflixPalette.TextSecondary,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CinemaActionButton(
+                label = "Play",
+                icon = Icons.Rounded.PlayArrow,
+                isPrimary = true,
+                onClick = { onPlay(item) }
+            )
+            CinemaActionButton(
+                label = "More Info",
+                icon = Icons.Rounded.Info,
+                isPrimary = false,
+                onClick = { onDetails(item) }
+            )
+            CinemaActionButton(
+                label = "Web Player",
+                icon = Icons.Rounded.Public,
+                isPrimary = false,
+                onClick = { onOpenWeb(item) }
+            )
         }
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
+fun CinemaActionButton(
+    label: String,
+    icon: ImageVector? = null,
+    isPrimary: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isPrimary) Color.Transparent else NetflixPalette.Hairline
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ),
+            focusedBorder = Border(
+                border = BorderStroke(2.dp, Color.White),
+                shape = RoundedCornerShape(8.dp)
+            )
+        ),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (isPrimary) Color.White else NetflixPalette.Glass,
+            contentColor = if (isPrimary) Color.Black else Color.White,
+            focusedContainerColor = if (isPrimary) NetflixPalette.Crimson else Color.White,
+            focusedContentColor = if (isPrimary) Color.White else Color.Black
+        ),
+        modifier = Modifier.height(42.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 20.dp)
+        ) {
+            if (icon != null) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(7.dp))
+            }
+            Text(
+                text = label,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 fun PosterCarouselRow(
     title: String,
     items: List<MediaItem>,
     onItemFocused: (MediaItem) -> Unit,
     onItemClick: (MediaItem) -> Unit,
+    showRankNumbers: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (items.isEmpty()) return
@@ -351,23 +454,55 @@ fun PosterCarouselRow(
         Text(
             text = title,
             color = NetflixPalette.TextPrimary,
-            fontSize = 19.sp,
+            fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 6.dp, bottom = 12.dp)
+            letterSpacing = 0.2.sp,
+            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
         )
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (showRankNumbers) 22.dp else 14.dp)
         ) {
-            items(items, key = { it.id }) { item ->
-                PosterCard(
-                    item = item,
-                    onFocused = { onItemFocused(item) },
-                    onClick = { onItemClick(item) }
-                )
+            if (showRankNumbers) {
+                itemsIndexed(items.take(10), key = { _, item -> "top10_${item.id}" }) { index, item ->
+                    TopTenPosterCard(
+                        rank = index + 1,
+                        item = item,
+                        onFocused = { onItemFocused(item) },
+                        onClick = { onItemClick(item) }
+                    )
+                }
+            } else {
+                items(items, key = { it.id }) { item ->
+                    PosterCard(
+                        item = item,
+                        onFocused = { onItemFocused(item) },
+                        onClick = { onItemClick(item) }
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun TopTenPosterCard(
+    rank: Int,
+    item: MediaItem,
+    onFocused: () -> Unit,
+    onClick: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(
+            text = rank.toString(),
+            color = Color.White.copy(alpha = 0.22f),
+            fontSize = 86.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-4).sp,
+            modifier = Modifier.padding(end = 2.dp)
+        )
+        PosterCard(item = item, onFocused = onFocused, onClick = onClick)
     }
 }
 
@@ -382,7 +517,7 @@ fun PosterCard(
     val posterRequest = remember(item.posterUrl) {
         ImageRequest.Builder(context)
             .data(item.posterUrl)
-            .size(Size(300, 440))
+            .size(Size(280, 420))
             .precision(Precision.INEXACT)
             .crossfade(false)
             .build()
@@ -390,12 +525,16 @@ fun PosterCard(
 
     Surface(
         onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.07f),
         border = ClickableSurfaceDefaults.border(
+            border = Border(
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                shape = RoundedCornerShape(8.dp)
+            ),
             focusedBorder = Border(
                 border = BorderStroke(2.5.dp, NetflixPalette.FocusBorder),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(8.dp)
             )
         ),
         colors = ClickableSurfaceDefaults.colors(
@@ -403,8 +542,8 @@ fun PosterCard(
             focusedContainerColor = NetflixPalette.SurfaceElevated
         ),
         modifier = Modifier
-            .width(148.dp)
-            .height(220.dp)
+            .width(136.dp)
+            .height(204.dp)
             .onFocusChanged { if (it.isFocused) onFocused() }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -415,66 +554,66 @@ fun PosterCard(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Bottom gradient for legible title
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(82.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.92f))
-                        )
-                    )
-            )
-
+            // Crisp rating/episode pill (top-right)
             if (item.qualityBadge.isNotBlank()) {
                 Text(
                     text = item.qualityBadge,
-                    color = Color.White,
+                    color = if (item.qualityBadge.startsWith("★")) NetflixPalette.Gold else Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(NetflixPalette.Crimson.copy(alpha = 0.92f))
+                        .padding(7.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xCC060609))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(5.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
 
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = item.title,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                if (item.progressFraction > 0f) {
-                    Spacer(Modifier.height(6.dp))
+            // Continue Watching crimson progress bar
+            if (item.progressFraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(Color.Black.copy(alpha = 0.65f))
+                ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(Color.White.copy(alpha = 0.25f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(item.progressFraction)
-                                .background(NetflixPalette.Crimson)
-                        )
-                    }
+                            .fillMaxHeight()
+                            .fillMaxWidth(item.progressFraction)
+                            .background(NetflixPalette.Crimson)
+                    )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun SkeletonCarouselRow(title: String) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            color = NetflixPalette.TextMuted,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            items(7) {
+                Box(
+                    modifier = Modifier
+                        .width(136.dp)
+                        .height(204.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(NetflixPalette.Surface)
+                )
             }
         }
     }

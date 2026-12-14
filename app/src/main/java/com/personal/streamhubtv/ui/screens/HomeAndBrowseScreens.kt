@@ -23,8 +23,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
@@ -50,11 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
@@ -64,12 +59,14 @@ import com.personal.streamhubtv.data.MediaItem
 import com.personal.streamhubtv.data.StreamSource
 import com.personal.streamhubtv.ui.NavDestination
 import com.personal.streamhubtv.ui.StreamHubUiState
-import com.personal.streamhubtv.ui.components.HeroBillboard
+import com.personal.streamhubtv.ui.components.AmbientHeroBackdrop
+import com.personal.streamhubtv.ui.components.CinemaActionButton
+import com.personal.streamhubtv.ui.components.CinemaHeroStage
 import com.personal.streamhubtv.ui.components.PosterCarouselRow
+import com.personal.streamhubtv.ui.components.SkeletonCarouselRow
 import com.personal.streamhubtv.ui.theme.NetflixPalette
 import kotlinx.coroutines.flow.StateFlow
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun HomeBrowseScreen(
     state: StreamHubUiState,
@@ -81,290 +78,196 @@ fun HomeBrowseScreen(
     onRefresh: () -> Unit
 ) {
     val showMovies = state.selectedNav == NavDestination.HOME || state.selectedNav == NavDestination.MOVIES
+    val showSeries = state.selectedNav == NavDestination.HOME || state.selectedNav == NavDestination.SERIES
     val showAnime = state.selectedNav == NavDestination.HOME || state.selectedNav == NavDestination.ANIME
 
-    LazyColumn(
-        contentPadding = PaddingValues(start = 24.dp, end = 32.dp, top = 20.dp, bottom = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item(key = "hero") {
-            IsolatedHeroSection(
-                selectedNav = state.selectedNav,
-                featuredHeroFlow = featuredHeroFlow,
-                fallbackMoviesHero = state.moviesCatalog.firstOrNull(),
-                fallbackAnimeHero = state.animeCatalog.firstOrNull(),
-                cinejoyUrl = state.cinejoyUrl,
-                anikotoUrl = state.anikotoUrl,
-                isLoadingCatalog = state.isLoadingCatalog,
-                statusBanner = state.statusBanner,
-                onPlayItem = onPlayItem,
-                onOpenDetails = onOpenDetails,
-                onOpenWeb = onOpenWeb,
-                onRefresh = onRefresh
-            )
-        }
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Isolated edge-to-edge ambient cinema backdrop (only recomposes this slot on hero focus change)
+        IsolatedAmbientBackdrop(
+            selectedNav = state.selectedNav,
+            featuredHeroFlow = featuredHeroFlow,
+            fallbackMovie = state.moviesCatalog.firstOrNull(),
+            fallbackSeries = state.seriesCatalog.firstOrNull(),
+            fallbackAnime = state.animeCatalog.firstOrNull()
+        )
 
-        if (state.selectedNav == NavDestination.HOME && state.continueWatching.isNotEmpty()) {
-            item(key = "continue_watching") {
-                PosterCarouselRow(
-                    title = "Continue Watching",
-                    items = state.continueWatching,
-                    onItemFocused = onFocusItem,
-                    onItemClick = onOpenDetails
+        LazyColumn(
+            contentPadding = PaddingValues(start = 24.dp, end = 36.dp, top = 12.dp, bottom = 52.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(key = "hero_stage") {
+                IsolatedHeroStage(
+                    selectedNav = state.selectedNav,
+                    featuredHeroFlow = featuredHeroFlow,
+                    fallbackMovie = state.moviesCatalog.firstOrNull(),
+                    fallbackSeries = state.seriesCatalog.firstOrNull(),
+                    fallbackAnime = state.animeCatalog.firstOrNull(),
+                    isLoading = state.isLoadingCatalog,
+                    statusBanner = state.statusBanner,
+                    cinejoyUrl = state.cinejoyUrl,
+                    anikotoUrl = state.anikotoUrl,
+                    onPlayItem = onPlayItem,
+                    onOpenDetails = onOpenDetails,
+                    onOpenWeb = onOpenWeb,
+                    onRefresh = onRefresh
                 )
             }
-        }
 
-        if (showMovies && state.moviesCatalog.isNotEmpty()) {
-            item(key = "movies_row") {
-                PosterCarouselRow(
-                    title = "CineJoy — Featured Movies & Shows",
-                    items = state.moviesCatalog,
-                    onItemFocused = onFocusItem,
-                    onItemClick = onOpenDetails
-                )
+            if (state.isLoadingCatalog && state.moviesCatalog.isEmpty() && state.animeCatalog.isEmpty()) {
+                item(key = "skeleton_1") { SkeletonCarouselRow("Top 10 Movies Today") }
+                item(key = "skeleton_2") { SkeletonCarouselRow("Trending Anime") }
             }
-        }
 
-        if (showAnime && state.animeCatalog.isNotEmpty()) {
-            item(key = "anime_row") {
-                PosterCarouselRow(
-                    title = "AniKoto — Popular & Recent Anime",
-                    items = state.animeCatalog,
-                    onItemFocused = onFocusItem,
-                    onItemClick = onOpenDetails
-                )
+            if (state.selectedNav == NavDestination.HOME && state.continueWatching.isNotEmpty()) {
+                item(key = "continue_watching") {
+                    PosterCarouselRow(
+                        title = "Continue Watching",
+                        items = state.continueWatching,
+                        onItemFocused = onFocusItem,
+                        onItemClick = onOpenDetails
+                    )
+                }
             }
-        }
 
-        item(key = "live_hub_shortcuts") {
-            LivePortalShortcutsRow(
-                cinejoyUrl = state.cinejoyUrl,
-                anikotoUrl = state.anikotoUrl,
-                onOpenWeb = onOpenWeb,
-                onRefresh = onRefresh
-            )
+            if (showMovies && state.moviesCatalog.isNotEmpty()) {
+                item(key = "top_10_movies") {
+                    PosterCarouselRow(
+                        title = "Top 10 Movies Today",
+                        items = state.moviesCatalog.take(10),
+                        showRankNumbers = true,
+                        onItemFocused = onFocusItem,
+                        onItemClick = onOpenDetails
+                    )
+                }
+            }
+
+            if (showSeries && state.seriesCatalog.isNotEmpty()) {
+                item(key = "trending_series") {
+                    PosterCarouselRow(
+                        title = "Trending TV Series",
+                        items = state.seriesCatalog,
+                        onItemFocused = onFocusItem,
+                        onItemClick = onOpenDetails
+                    )
+                }
+            }
+
+            if (showAnime && state.animeCatalog.isNotEmpty()) {
+                item(key = "trending_anime") {
+                    PosterCarouselRow(
+                        title = "AniKoto — Trending & Latest Anime",
+                        items = state.animeCatalog,
+                        onItemFocused = onFocusItem,
+                        onItemClick = onOpenDetails
+                    )
+                }
+            }
+
+            if (showMovies && state.moviesCatalog.size > 10) {
+                item(key = "more_movies") {
+                    PosterCarouselRow(
+                        title = "Popular Movies",
+                        items = state.moviesCatalog.drop(10),
+                        onItemFocused = onFocusItem,
+                        onItemClick = onOpenDetails
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun IsolatedHeroSection(
+private fun IsolatedAmbientBackdrop(
     selectedNav: NavDestination,
     featuredHeroFlow: StateFlow<MediaItem?>,
-    fallbackMoviesHero: MediaItem?,
-    fallbackAnimeHero: MediaItem?,
+    fallbackMovie: MediaItem?,
+    fallbackSeries: MediaItem?,
+    fallbackAnime: MediaItem?
+) {
+    val focusedHero by featuredHeroFlow.collectAsState()
+    val heroItem = resolveHero(selectedNav, focusedHero, fallbackMovie, fallbackSeries, fallbackAnime)
+    AmbientHeroBackdrop(item = heroItem)
+}
+
+@Composable
+private fun IsolatedHeroStage(
+    selectedNav: NavDestination,
+    featuredHeroFlow: StateFlow<MediaItem?>,
+    fallbackMovie: MediaItem?,
+    fallbackSeries: MediaItem?,
+    fallbackAnime: MediaItem?,
+    isLoading: Boolean,
+    statusBanner: String?,
     cinejoyUrl: String,
     anikotoUrl: String,
-    isLoadingCatalog: Boolean,
-    statusBanner: String?,
     onPlayItem: (MediaItem) -> Unit,
     onOpenDetails: (MediaItem) -> Unit,
     onOpenWeb: (String, String, StreamSource) -> Unit,
     onRefresh: () -> Unit
 ) {
     val focusedHero by featuredHeroFlow.collectAsState()
-    val heroItem = when (selectedNav) {
-        NavDestination.MOVIES -> focusedHero?.takeIf { it.source == StreamSource.MOVIES } ?: fallbackMoviesHero
-        NavDestination.ANIME -> focusedHero?.takeIf { it.source == StreamSource.ANIME } ?: fallbackAnimeHero
-        else -> focusedHero ?: fallbackMoviesHero ?: fallbackAnimeHero
-    }
+    val heroItem = resolveHero(selectedNav, focusedHero, fallbackMovie, fallbackSeries, fallbackAnime)
 
     if (heroItem != null) {
-        HeroBillboard(
+        CinemaHeroStage(
             item = heroItem,
             onPlay = onPlayItem,
             onDetails = onOpenDetails,
             onOpenWeb = { onOpenWeb(it.title, it.detailUrl, it.source) }
         )
     } else {
-        QuickLaunchBanner(
-            cinejoyUrl = cinejoyUrl,
-            anikotoUrl = anikotoUrl,
-            isLoading = isLoadingCatalog,
-            statusBanner = statusBanner,
-            onOpenWeb = onOpenWeb,
-            onRefresh = onRefresh
-        )
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun QuickLaunchBanner(
-    cinejoyUrl: String,
-    anikotoUrl: String,
-    isLoading: Boolean,
-    statusBanner: String?,
-    onOpenWeb: (String, String, StreamSource) -> Unit,
-    onRefresh: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(260.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF1A090B), NetflixPalette.Surface, NetflixPalette.Background)
-                )
-            )
-            .padding(32.dp)
-    ) {
         Column(
-            modifier = Modifier.align(Alignment.CenterStart),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .fillMaxWidth(0.7f)
+                .padding(top = 36.dp, bottom = 16.dp)
         ) {
             Text(
-                text = "STREAMHUB TV",
-                color = NetflixPalette.Crimson,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 2.sp
-            )
-            Text(
-                text = if (isLoading) "Loading CineJoy & AniKoto..." else "Ready to Watch",
+                text = if (isLoading) "Loading Cinema Catalog..." else "StreamHub TV",
                 color = Color.White,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Black
             )
             if (statusBanner != null) {
-                Text(
-                    text = statusBanner,
-                    color = NetflixPalette.TextSecondary,
-                    fontSize = 14.sp,
-                    maxLines = 2
-                )
+                Text(text = statusBanner, color = NetflixPalette.TextSecondary, fontSize = 14.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = { onOpenWeb("CineJoy Movies", cinejoyUrl, StreamSource.MOVIES) },
-                    colors = ButtonDefaults.colors(
-                        containerColor = NetflixPalette.Crimson,
-                        contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    )
-                ) {
-                    Icon(Icons.Rounded.Movie, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Open CineJoy", fontWeight = FontWeight.Bold)
-                }
-
-                Button(
-                    onClick = { onOpenWeb("AniKoto Anime", anikotoUrl, StreamSource.ANIME) },
-                    colors = ButtonDefaults.colors(
-                        containerColor = Color.White.copy(alpha = 0.14f),
-                        contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    )
-                ) {
-                    Icon(Icons.Rounded.LiveTv, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Open AniKoto", fontWeight = FontWeight.Bold)
-                }
-
-                Button(
-                    onClick = onRefresh,
-                    colors = ButtonDefaults.colors(
-                        containerColor = Color.White.copy(alpha = 0.10f),
-                        contentColor = NetflixPalette.TextSecondary,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    )
-                ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Retry Catalog")
-                }
+                CinemaActionButton(
+                    label = "Retry Catalog",
+                    icon = Icons.Rounded.Refresh,
+                    isPrimary = true,
+                    onClick = onRefresh
+                )
+                CinemaActionButton(
+                    label = "Open CineJoy",
+                    icon = Icons.Rounded.Public,
+                    onClick = { onOpenWeb("CineJoy", cinejoyUrl, StreamSource.MOVIES) }
+                )
+                CinemaActionButton(
+                    label = "Open AniKoto",
+                    icon = Icons.Rounded.Public,
+                    onClick = { onOpenWeb("AniKoto", anikotoUrl, StreamSource.ANIME) }
+                )
             }
         }
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun LivePortalShortcutsRow(
-    cinejoyUrl: String,
-    anikotoUrl: String,
-    onOpenWeb: (String, String, StreamSource) -> Unit,
-    onRefresh: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = "Direct Ad-Blocked Portals",
-            color = NetflixPalette.TextPrimary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 6.dp)
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(horizontal = 6.dp)
-        ) {
-            PortalTile(
-                title = "CineJoy Live",
-                subtitle = cinejoyUrl,
-                onClick = { onOpenWeb("CineJoy", cinejoyUrl, StreamSource.MOVIES) }
-            )
-            PortalTile(
-                title = "AniKoto Live",
-                subtitle = anikotoUrl,
-                onClick = { onOpenWeb("AniKoto", anikotoUrl, StreamSource.ANIME) }
-            )
-            PortalTile(
-                title = "Refresh Catalogs",
-                subtitle = "Sync latest posters",
-                onClick = onRefresh
-            )
-        }
-    }
+private fun resolveHero(
+    selectedNav: NavDestination,
+    focusedHero: MediaItem?,
+    fallbackMovie: MediaItem?,
+    fallbackSeries: MediaItem?,
+    fallbackAnime: MediaItem?
+): MediaItem? = when (selectedNav) {
+    NavDestination.MOVIES -> focusedHero?.takeIf { it.mediaType == "movie" } ?: fallbackMovie
+    NavDestination.SERIES -> focusedHero?.takeIf { it.mediaType == "series" } ?: fallbackSeries
+    NavDestination.ANIME -> focusedHero?.takeIf { it.source == StreamSource.ANIME } ?: fallbackAnime
+    else -> focusedHero ?: fallbackMovie ?: fallbackSeries ?: fallbackAnime
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-private fun PortalTile(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(10.dp))
-        ),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = NetflixPalette.Surface,
-            focusedContainerColor = NetflixPalette.SurfaceElevated
-        ),
-        modifier = Modifier
-            .width(230.dp)
-            .height(82.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                subtitle,
-                color = NetflixPalette.TextSecondary,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun SearchScreen(
     state: StreamHubUiState,
@@ -377,14 +280,14 @@ fun SearchScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp, vertical = 24.dp),
+            .padding(horizontal = 32.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Text(
-            text = "Search CineJoy & AniKoto",
+            text = "Search Movies, Series & Anime",
             color = Color.White,
             fontSize = 26.sp,
-            fontWeight = FontWeight.ExtraBold
+            fontWeight = FontWeight.Black
         )
 
         Row(
@@ -394,42 +297,36 @@ fun SearchScreen(
             OutlinedTextField(
                 value = draftQuery,
                 onValueChange = { draftQuery = it },
-                placeholder = { Text("Search movies, shows, or anime...", color = NetflixPalette.TextMuted) },
+                placeholder = { Text("Search any movie, show, or anime...", color = NetflixPalette.TextMuted) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSearch(draftQuery) }),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    focusedBorderColor = NetflixPalette.Crimson,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                    focusedBorderColor = Color.White,
+                    unfocusedBorderColor = NetflixPalette.Hairline,
                     focusedContainerColor = NetflixPalette.Surface,
                     unfocusedContainerColor = NetflixPalette.Surface
                 ),
                 modifier = Modifier.weight(1f)
             )
 
-            Button(
-                onClick = { onSearch(draftQuery) },
-                colors = ButtonDefaults.colors(
-                    containerColor = NetflixPalette.Crimson,
-                    contentColor = Color.White,
-                    focusedContainerColor = Color.White,
-                    focusedContentColor = Color.Black
-                )
-            ) {
-                Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Search", fontWeight = FontWeight.Bold)
-            }
+            CinemaActionButton(
+                label = "Search",
+                icon = Icons.Rounded.Search,
+                isPrimary = true,
+                onClick = { onSearch(draftQuery) }
+            )
         }
 
         if (state.isSearching) {
-            Box(modifier = Modifier.fillMaxWidth().padding(top = 40.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = NetflixPalette.Crimson)
             }
         } else if (state.searchResults.isNotEmpty()) {
-            val movieMatches = state.searchResults.filter { it.source == StreamSource.MOVIES }
+            val movieMatches = state.searchResults.filter { it.mediaType == "movie" }
+            val seriesMatches = state.searchResults.filter { it.mediaType == "series" }
             val animeMatches = state.searchResults.filter { it.source == StreamSource.ANIME }
 
             LazyColumn(verticalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -438,6 +335,16 @@ fun SearchScreen(
                         PosterCarouselRow(
                             title = "Movies (${movieMatches.size})",
                             items = movieMatches,
+                            onItemFocused = onFocusItem,
+                            onItemClick = onOpenDetails
+                        )
+                    }
+                }
+                if (seriesMatches.isNotEmpty()) {
+                    item {
+                        PosterCarouselRow(
+                            title = "TV Series (${seriesMatches.size})",
+                            items = seriesMatches,
                             onItemFocused = onFocusItem,
                             onItemClick = onOpenDetails
                         )
@@ -456,7 +363,7 @@ fun SearchScreen(
             }
         } else if (state.searchQuery.length >= 2) {
             Text(
-                text = "No parsed results found for \"${state.searchQuery}\". Try Live Web in the sidebar if the site uses dynamic search.",
+                text = "No results found for \"${state.searchQuery}\".",
                 color = NetflixPalette.TextSecondary,
                 fontSize = 15.sp
             )
@@ -491,9 +398,9 @@ fun DetailsScreen(
                 .fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
-                        0.0f to NetflixPalette.Background.copy(alpha = 0.97f),
-                        0.58f to NetflixPalette.Background.copy(alpha = 0.85f),
-                        1.0f to NetflixPalette.Background.copy(alpha = 0.55f)
+                        0.0f to NetflixPalette.Background.copy(alpha = 0.98f),
+                        0.58f to NetflixPalette.Background.copy(alpha = 0.86f),
+                        1.0f to NetflixPalette.Background.copy(alpha = 0.45f)
                     )
                 )
         )
@@ -504,19 +411,11 @@ fun DetailsScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             item {
-                Button(
-                    onClick = onBack,
-                    colors = ButtonDefaults.colors(
-                        containerColor = Color.White.copy(alpha = 0.14f),
-                        contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    )
-                ) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Back")
-                }
+                CinemaActionButton(
+                    label = "Back",
+                    icon = Icons.Rounded.ArrowBack,
+                    onClick = onBack
+                )
             }
 
             item {
@@ -529,9 +428,9 @@ fun DetailsScreen(
                         contentDescription = item.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .width(180.dp)
-                            .height(265.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .width(176.dp)
+                            .height(264.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(NetflixPalette.Surface)
                     )
 
@@ -539,23 +438,34 @@ fun DetailsScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(
-                            text = item.source.badge,
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.4.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(NetflixPalette.Crimson)
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = item.source.badge,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.6.sp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(NetflixPalette.Crimson)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                            if (item.rating.isNotBlank()) {
+                                Text("★ ${item.rating}", color = NetflixPalette.Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                            if (item.year.isNotBlank()) {
+                                Text(item.year, color = NetflixPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                        }
 
                         Text(
                             text = item.title,
                             color = Color.White,
                             fontSize = 34.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Black,
                             lineHeight = 38.sp
                         )
 
@@ -572,44 +482,24 @@ fun DetailsScreen(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             val firstEp = detail.episodes.firstOrNull()
-                            Button(
+                            CinemaActionButton(
+                                label = if (firstEp != null) "Play Episode ${firstEp.number}" else "Play Now",
+                                icon = Icons.Rounded.PlayArrow,
+                                isPrimary = true,
                                 onClick = {
                                     onPlay(
                                         item,
                                         firstEp?.watchUrl ?: item.detailUrl,
                                         if (firstEp != null) "${item.title} — ${firstEp.title}" else item.title
                                     )
-                                },
-                                colors = ButtonDefaults.colors(
-                                    containerColor = NetflixPalette.Crimson,
-                                    contentColor = Color.White,
-                                    focusedContainerColor = Color.White,
-                                    focusedContentColor = Color.Black
-                                ),
-                                scale = ButtonDefaults.scale(focusedScale = 1.06f)
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = if (firstEp != null) "Play Episode ${firstEp.number}" else "Play Now",
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                                }
+                            )
 
-                            Button(
-                                onClick = { onOpenWeb(item.title, item.detailUrl, item.source) },
-                                colors = ButtonDefaults.colors(
-                                    containerColor = Color.White.copy(alpha = 0.16f),
-                                    contentColor = Color.White,
-                                    focusedContainerColor = Color.White,
-                                    focusedContentColor = Color.Black
-                                ),
-                                scale = ButtonDefaults.scale(focusedScale = 1.06f)
-                            ) {
-                                Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Watch in WebView")
-                            }
+                            CinemaActionButton(
+                                label = "Watch in Web Player",
+                                icon = Icons.Rounded.Public,
+                                onClick = { onOpenWeb(item.title, item.detailUrl, item.source) }
+                            )
                         }
                     }
                 }
@@ -623,7 +513,7 @@ fun DetailsScreen(
                     ) {
                         CircularProgressIndicator(
                             color = NetflixPalette.Crimson,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(20.dp),
                             strokeWidth = 2.5.dp
                         )
                         Text("Loading episodes...", color = NetflixPalette.TextSecondary, fontSize = 14.sp)
@@ -636,7 +526,7 @@ fun DetailsScreen(
                     Text(
                         text = "Episodes (${detail.episodes.size})",
                         color = Color.White,
-                        fontSize = 20.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -650,8 +540,9 @@ fun DetailsScreen(
                             Surface(
                                 onClick = { onPlay(item, ep.watchUrl, "${item.title} — ${ep.title}") },
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.07f),
+                                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
                                 border = ClickableSurfaceDefaults.border(
+                                    border = Border(BorderStroke(1.dp, NetflixPalette.Hairline), shape = RoundedCornerShape(8.dp)),
                                     focusedBorder = Border(border = BorderStroke(2.dp, Color.White), shape = RoundedCornerShape(8.dp))
                                 ),
                                 colors = ClickableSurfaceDefaults.colors(
@@ -670,7 +561,7 @@ fun DetailsScreen(
                                 ) {
                                     Text(
                                         text = "EP ${ep.number}",
-                                        color = Color.White.copy(alpha = 0.8f),
+                                        color = Color.White.copy(alpha = 0.78f),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -692,7 +583,6 @@ fun DetailsScreen(
     }
 }
 
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     cinejoyUrl: String,
@@ -718,13 +608,13 @@ fun SettingsScreen(
                 text = "Mirror & App Settings",
                 color = Color.White,
                 fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.Black
             )
         }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("CineJoy (Movies) Mirror URL", color = NetflixPalette.TextSecondary, fontSize = 14.sp)
+                Text("CineJoy (Movies & Series) Mirror URL", color = NetflixPalette.TextSecondary, fontSize = 14.sp)
                 OutlinedTextField(
                     value = draftCinejoy,
                     onValueChange = { draftCinejoy = it; feedback = null },
@@ -733,8 +623,8 @@ fun SettingsScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
-                        focusedBorderColor = NetflixPalette.Crimson,
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                        focusedBorderColor = Color.White,
+                        unfocusedBorderColor = NetflixPalette.Hairline,
                         focusedContainerColor = NetflixPalette.Surface,
                         unfocusedContainerColor = NetflixPalette.Surface
                     ),
@@ -754,8 +644,8 @@ fun SettingsScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
-                        focusedBorderColor = NetflixPalette.Crimson,
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                        focusedBorderColor = Color.White,
+                        unfocusedBorderColor = NetflixPalette.Hairline,
                         focusedContainerColor = NetflixPalette.Surface,
                         unfocusedContainerColor = NetflixPalette.Surface
                     ),
@@ -780,56 +670,33 @@ fun SettingsScreen(
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Button(
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CinemaActionButton(
+                    label = "Save & Refresh",
+                    isPrimary = true,
                     onClick = {
                         feedback = if (onSaveMirrors(draftCinejoy, draftAnikoto)) {
                             "Saved mirrors and refreshed catalogs."
                         } else {
                             "Enter valid http:// or https:// URLs."
                         }
-                    },
-                    colors = ButtonDefaults.colors(
-                        containerColor = NetflixPalette.Crimson,
-                        contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    )
-                ) {
-                    Text("Save & Refresh", fontWeight = FontWeight.Bold)
-                }
-
-                Button(
+                    }
+                )
+                CinemaActionButton(
+                    label = "Reset to Defaults",
                     onClick = {
                         onResetMirrors()
                         feedback = "Reset mirrors to defaults."
-                    },
-                    colors = ButtonDefaults.colors(
-                        containerColor = Color.White.copy(alpha = 0.14f),
-                        contentColor = Color.White,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    )
-                ) {
-                    Text("Reset to Defaults")
-                }
-
-                Button(
+                    }
+                )
+                CinemaActionButton(
+                    label = "Clear History",
+                    icon = Icons.Rounded.DeleteOutline,
                     onClick = {
                         onClearHistory()
                         feedback = "Cleared Continue Watching history."
-                    },
-                    colors = ButtonDefaults.colors(
-                        containerColor = Color.White.copy(alpha = 0.10f),
-                        contentColor = NetflixPalette.TextSecondary,
-                        focusedContainerColor = Color.White,
-                        focusedContentColor = Color.Black
-                    )
-                ) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Clear History")
-                }
+                    }
+                )
             }
         }
     }

@@ -7,23 +7,26 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 
 object NetflixPalette {
-    val Background = Color(0xFF0D0D11)
-    val Surface = Color(0xFF16161F)
-    val SurfaceElevated = Color(0xFF20202C)
+    val Background = Color(0xFF060609)
+    val Surface = Color(0xFF101016)
+    val SurfaceElevated = Color(0xFF191923)
+    val Glass = Color(0xB8111118)
+    val Hairline = Color(0x26FFFFFF)
     val Crimson = Color(0xFFE50914)
-    val CrimsonDark = Color(0xFFB20710)
-    val TextPrimary = Color(0xFFFFFFFF)
-    val TextSecondary = Color(0xFFB3B3C0)
-    val TextMuted = Color(0xFF7A7A8C)
+    val CrimsonGlow = Color(0x66E50914)
+    val Gold = Color(0xFFF5C518)
+    val TextPrimary = Color(0xFFFAFAFC)
+    val TextSecondary = Color(0xFFB5B5C2)
+    val TextMuted = Color(0xFF707080)
     val FocusBorder = Color(0xFFFFFFFF)
-    val RailBackground = Color(0xEE09090D)
+    val RailBackground = Color(0xCC060609)
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 private val TvDarkColors = darkColorScheme(
     primary = NetflixPalette.Crimson,
     onPrimary = Color.White,
-    secondary = Color(0xFF2B2B38),
+    secondary = NetflixPalette.SurfaceElevated,
     onSecondary = Color.White,
     background = NetflixPalette.Background,
     onBackground = NetflixPalette.TextPrimary,

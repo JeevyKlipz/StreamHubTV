@@ -103,6 +103,7 @@ private fun StreamHubTvRoot(viewModel: StreamHubViewModel = viewModel()) {
                         when (state.selectedNav) {
                             NavDestination.HOME,
                             NavDestination.MOVIES,
+                            NavDestination.SERIES,
                             NavDestination.ANIME -> {
                                 HomeBrowseScreen(
                                     state = state,
